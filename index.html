@@ -1,0 +1,93 @@
+<script>
+    // 24国语言代码映射 (Google 格式)
+    const langMapping = {
+        'en': '英语', 'de': '德语', 'fr': '法语', 'es': '西班牙语', 'it': '意大利语', 
+        'da': '丹麦语', 'cs': '捷克语', 'sv': '瑞典语', 'el': '希腊语', 'fi': '芬兰语', 
+        'pt': '葡萄牙语', 'nl': '荷兰语', 'bg': '保加利亚语', 'hr': '克罗地亚语', 
+        'et': '爱沙尼亚语', 'hu': '匈牙利语', 'ga': '爱尔兰语', 'lv': '拉脱维亚语', 
+        'lt': '立陶宛语', 'mt': '马耳他语', 'pl': '波兰语', 'ro': '罗马尼亚语', 
+        'sk': '斯洛伐克语', 'sl': '斯洛文尼亚语'
+    };
+    const langCodes = Object.keys(langMapping);
+
+    async function translateAction(type) {
+        const inputText = type === 'cat' ? document.getElementById('inputCat').value : document.getElementById('inputFunc').value;
+        
+        if (!inputText || inputText.trim() === "") {
+            alert("请输入需要翻译的内容");
+            return;
+        }
+
+        const btn = event.currentTarget;
+        const originalBtnHTML = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-circle-notch animate-spin"></i> 正在请求 24 国翻译...';
+        btn.disabled = true;
+
+        try {
+            // 使用并行请求提高速度
+            const translationPromises = langCodes.map(target => freeTranslate(inputText, target));
+            const results = await Promise.all(translationPromises);
+            
+            // 过滤并提取翻译文本，用中文逗号分隔
+            const finalString = results.join('，');
+
+            // 显示结果
+            document.getElementById('resultBox').classList.remove('hidden');
+            document.getElementById('resultContent').innerText = finalString;
+            
+            // 自动滚动
+            window.scrollTo({ top: document.getElementById('resultBox').offsetTop - 20, behavior: 'smooth' });
+
+        } catch (error) {
+            console.error("翻译出错:", error);
+            alert("由于频繁请求，翻译暂时受限，请稍后再试或分段翻译。");
+        } finally {
+            btn.innerHTML = originalBtnHTML;
+            btn.disabled = false;
+        }
+    }
+
+    /**
+     * 免 Key 翻译核心逻辑
+     * 使用 Google Translate 镜像接口 (client=gtx)
+     */
+    async function freeTranslate(text, targetLang) {
+        try {
+            // 注意：如果遇到跨域问题(CORS)，通常在本地测试没问题，
+            // 部署后若报错，建议通过简单代理或使用第三方 cors-anywhere
+            const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`;
+            
+            const response = await fetch(url);
+            const data = await response.json();
+            
+            // Google 返回的是一个嵌套数组，第一个元素通常是翻译文本
+            // 数据结构: [[["翻译结果", "原文本", ...]]]
+            return data[0][0][0];
+        } catch (e) {
+            console.warn(`翻译 ${targetLang} 失败:`, e);
+            return `[${targetLang}翻译失败]`;
+        }
+    }
+
+    // 复制、填充示例、清空功能
+    function copyToClipboard() {
+        const text = document.getElementById('resultContent').innerText;
+        navigator.clipboard.writeText(text).then(() => {
+            const btn = event.target;
+            const oldText = btn.innerText;
+            btn.innerText = "已复制！";
+            setTimeout(() => btn.innerText = oldText, 2000);
+        });
+    }
+
+    function fillExample(type) {
+        if(type === 'cat') document.getElementById('inputCat').value = "Eye Shadow";
+        else document.getElementById('inputFunc').value = "For external use only.";
+    }
+
+    function clearText(type) {
+        if(type === 'cat') document.getElementById('inputCat').value = "";
+        else document.getElementById('inputFunc').value = "";
+        document.getElementById('resultBox').classList.add('hidden');
+    }
+</script>
